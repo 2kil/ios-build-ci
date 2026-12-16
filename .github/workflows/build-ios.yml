@@ -1,0 +1,97 @@
+name: Build unsigned IPA
+
+# 放在【公开】仓库的 .github/workflows/build-ios.yml。
+# 源码在另一个【私有】仓库里，这里只在运行时用只读令牌检出，源码不会出现在本仓库。
+# 需要的仓库机密（Settings -> Secrets and variables -> Actions）：
+#   SOURCE_REPO   私有源码仓库，形如 owner/name
+#   SOURCE_TOKEN  只对该私有仓库有「Contents: Read-only」权限的细粒度令牌
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 要编译的源码提交（留空则用私有仓库默认分支最新提交）
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: src/ipa
+    steps:
+      - name: Checkout private source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.SOURCE_REPO }}
+          token: ${{ secrets.SOURCE_TOKEN }}
+          ref: ${{ inputs.source_sha }}
+          path: src
+          persist-credentials: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Test the crypto core
+        working-directory: src/ipa/CryptCore
+        run: |
+          if ! swift test > ../test.log 2>&1; then
+            echo "swift test failed; see the build-logs artifact"
+            exit 1
+          fi
+          echo "swift test passed"
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          if ! xcodebuild \
+            -project CryptPlayer.xcodeproj \
+            -scheme CryptPlayer \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build > build.log 2>&1; then
+            echo "xcodebuild failed; see the build-logs artifact"
+            exit 1
+          fi
+          echo "xcodebuild succeeded"
+
+      - name: Package IPA
+        run: |
+          APP=$(find build/Build/Products -maxdepth 2 -name "CryptPlayer.app" | head -n 1)
+          test -n "$APP" || { echo "CryptPlayer.app not found"; exit 1; }
+          rm -rf Payload CryptPlayer-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry CryptPlayer-unsigned.ipa Payload
+          ls -lh CryptPlayer-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: CryptPlayer-unsigned-ipa
+          path: src/ipa/CryptPlayer-unsigned.ipa
+          retention-days: 3
+          if-no-files-found: error
+
+      - name: Upload build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            src/ipa/build.log
+            src/ipa/test.log
+          retention-days: 1
+          if-no-files-found: ignore
