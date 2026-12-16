@@ -3,8 +3,8 @@ name: Build unsigned IPA
 # 放在【公开】仓库的 .github/workflows/build-ios.yml。
 # 源码在另一个【私有】仓库里，这里只在运行时用只读令牌检出，源码不会出现在本仓库。
 # 需要的仓库机密（Settings -> Secrets and variables -> Actions）：
-#   SOURCE_REPO   私有源码仓库，形如 owner/name
-#   SOURCE_TOKEN  只对该私有仓库有「Contents: Read-only」权限的细粒度令牌
+#   SOURCE_REPO     私有源码仓库，形如 owner/name
+#   SOURCE_SSH_KEY  该私有仓库的只读部署密钥（私钥）
 
 on:
   workflow_dispatch:
@@ -29,10 +29,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ${{ secrets.SOURCE_REPO }}
-          token: ${{ secrets.SOURCE_TOKEN }}
+          ssh-key: ${{ secrets.SOURCE_SSH_KEY }}
           ref: ${{ inputs.source_sha }}
           path: src
-          persist-credentials: false
 
       - name: Install XcodeGen
         run: brew install xcodegen
