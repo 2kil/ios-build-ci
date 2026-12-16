@@ -19,7 +19,7 @@ on:
         default: "1"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -105,3 +105,18 @@ jobs:
             src/ipa/test.log
           retention-days: 1
           if-no-files-found: ignore
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          TAG="v1.0.$BUILD_NUMBER"
+          NOTES="夸克加密播放器 $TAG 未签名 IPA（iOS 16 及以上）。用 Sideloadly、AltStore 等工具以你自己的 Apple ID 签名后安装。"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" CryptPlayer-unsigned.ipa -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" CryptPlayer-unsigned.ipa -R "$GITHUB_REPOSITORY" \
+              --title "夸克加密播放器 $TAG" --notes "$NOTES"
+          fi
+          echo "published $TAG"
