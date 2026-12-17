@@ -121,11 +121,11 @@ jobs:
           VERSION_NAME: ${{ inputs.version_name }}
         run: |
           TAG="v$VERSION_NAME"
-          NOTES="夸克加密播放器 $TAG 未签名 IPA（iOS 16 及以上）。用 Sideloadly、AltStore 等工具以你自己的 Apple ID 签名后安装。"
+          NOTES="Aes夸克 $TAG 未签名 IPA（iOS 16 及以上）。用 Sideloadly、AltStore 等工具以你自己的 Apple ID 签名后安装。"
           if gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$TAG" CryptPlayer-unsigned.ipa -R "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$TAG" CryptPlayer-unsigned.ipa -R "$GITHUB_REPOSITORY" \
-              --title "夸克加密播放器 $TAG" --notes "$NOTES"
+              --title "Aes夸克 $TAG" --notes "$NOTES"
           fi
           echo "published $TAG"
